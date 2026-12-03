@@ -297,7 +297,19 @@ def analyse_site(site, svc, today, monthly):
     insp = inspect_urls(svc, prop, urls)
     not_indexed = {u: r for u, r in insp.items() if r.get("verdict") != "PASS"}
     snap["inspection"] = insp
-    info.append(f"Sitemap : {len(urls)} URL, {len(urls) - len(not_indexed)} indexées")
+    # Migration www → sans www : une URL sans www encore inconnue de Google mais indexée en www
+    # n'est pas un problème, juste une migration pas encore finie.
+    migrating = {}
+    if site.get("track_migration") and not_indexed:
+        www = {u: u.replace(f"://{host}", f"://www.{host}", 1) for u in not_indexed}
+        insp_www = inspect_urls(svc, prop, list(www.values()))
+        migrating = {u: insp_www[w] for u, w in www.items() if insp_www.get(w, {}).get("verdict") == "PASS"}
+        snap["inspection_www"] = insp_www
+        not_indexed = {u: r for u, r in not_indexed.items() if u not in migrating}
+    txt = f"Sitemap : {len(urls)} URL, {len(urls) - len(not_indexed) - len(migrating)} indexées"
+    if migrating:
+        txt += f", {len(migrating)} encore indexée(s) en www (migration en cours, normal)"
+    info.append(txt)
     old = previous_snapshot(name)
     old_ni = {u for u, r in (old or {}).get("inspection", {}).items() if r.get("verdict") != "PASS"}
     for u, r in not_indexed.items():
@@ -385,7 +397,9 @@ def main():
     ap.add_argument("--monthly", action="store_true", help="forcer la section pages à potentiel")
     args = ap.parse_args()
 
-    env = {**load_env(ROOT / ".env"), **os.environ}
+    # .env du radar prioritaire : une variable TELEGRAM_* exportée sur le VPS (ex. par Tynlo)
+    # ne doit pas détourner le message vers un autre bot.
+    env = {**os.environ, **{k: v for k, v in load_env(ROOT / ".env").items() if v}}
     token, chat_id = env.get("TELEGRAM_BOT_TOKEN"), env.get("TELEGRAM_CHAT_ID")
     creds = env.get("GSC_CREDS", "/root/seo-autoresearch/.secrets/gsc_creds.json")
     today = date.today()
