@@ -242,6 +242,55 @@ def sitemaps_state(svc, prop, expected):
     return issues
 
 
+def short_name(path):
+    """Nom lisible d'une page : /renault/batterie-start-and-stop-clio-4.html → batterie-start-and-stop-clio-4."""
+    if path in ("", "/"):
+        return "l'accueil"
+    return path.rstrip("/").rsplit("/", 1)[-1].replace(".html", "")
+
+
+def plain_summary(alerts, t_cur, t_prev, key_pages, track_migration, n_migrating, n_secondary, opps_raw):
+    """Résumé « En bref » en français simple, par règles fixes (pas d'IA)."""
+    out = []
+    out.append("Tout va bien, rien à faire cette semaine." if not alerts
+               else f"{len(alerts)} point(s) à regarder : voir les lignes ⚠️ plus haut.")
+    dc, di = pct(t_cur["clicks"], t_prev["clicks"]), pct(t_cur["impressions"], t_prev["impressions"])
+    trend = di if di is not None else dc
+    if trend is None:
+        out.append(f"Visites depuis Google : {t_cur['clicks']:.0f} en 4 semaines.")
+    elif trend >= 0.10:
+        out.append(f"Le trafic monte : {t_cur['clicks']:.0f} visites depuis Google en 4 semaines ({fmt_pct(dc)}), "
+                   f"le site est vu plus souvent ({fmt_pct(di)}).")
+    elif trend <= -0.10:
+        out.append(f"Le trafic baisse : {t_cur['clicks']:.0f} visites depuis Google en 4 semaines ({fmt_pct(dc)}), "
+                   f"le site est vu moins souvent ({fmt_pct(di)}).")
+    else:
+        out.append(f"Trafic stable : {t_cur['clicks']:.0f} visites depuis Google en 4 semaines.")
+    if t_cur["position"]:
+        page = int((t_cur["position"] - 1) // 10) + 1
+        out.append(f"En moyenne, le site apparaît en page {page} de Google (position {t_cur['position']:.0f}).")
+    best = max(key_pages.items(), key=lambda kv: kv[1]["clicks"], default=None)
+    if best and best[1]["clicks"]:
+        out.append(f"Page qui rapporte le plus : {short_name(best[0])} ({best[1]['clicks']:.0f} visites).")
+    if track_migration:
+        tot = sum(d["impressions"] for d in key_pages.values())
+        good = sum((d["canonical_share"] or 0) * d["impressions"] for d in key_pages.values())
+        if tot:
+            share = good / tot
+            msg = f"Changement d'adresse (www → sans www) : {share:.0%} des affichages des pages clés ont basculé"
+            msg += " — c'est terminé." if share >= 0.9 else " — c'est lent, c'est normal, Google met plusieurs semaines."
+            out.append(msg.replace("%", " %"))
+        if n_migrating:
+            out.append(f"{n_migrating} page(s) encore connue(s) de Google sous l'ancienne adresse www : normal pendant le changement.")
+    if n_secondary:
+        out.append(f"{n_secondary} page(s) secondaire(s) pas encore dans Google : pas urgent.")
+    if opps_raw:
+        kp, impr = opps_raw[0]
+        out.append(f"Idée du mois : réécrire la description Google de {short_name(kp)} pour donner envie de cliquer "
+                   f"(vue {impr:,.0f} fois".replace(",", " ") + ", peu cliquée).")
+    return out
+
+
 # ── Analyse d'un site ─────────────────────────────────────────────
 
 def previous_snapshot(name):
@@ -257,7 +306,7 @@ def analyse_site(site, svc, today, monthly):
     p_end = start - timedelta(days=1)
     p_start = p_end - timedelta(days=WINDOW_DAYS - 1)
 
-    alerts, info, opps = [], [], []
+    alerts, info, opps, opps_raw = [], [], [], []
     snap = {"date": today.isoformat(), "period": [start.isoformat(), end.isoformat()]}
 
     # 1. Performances
@@ -311,6 +360,7 @@ def analyse_site(site, svc, today, monthly):
         txt += f", {len(migrating)} encore indexée(s) en www (migration en cours, normal)"
     info.append(txt)
     old = previous_snapshot(name)
+    n_secondary = 0
     old_ni = {u for u, r in (old or {}).get("inspection", {}).items() if r.get("verdict") != "PASS"}
     for u, r in not_indexed.items():
         path = urllib.parse.urlsplit(u).path
@@ -318,6 +368,8 @@ def analyse_site(site, svc, today, monthly):
         line = f"Non indexée{' (nouveau)' if is_new else ''} : {path} — {r.get('coverage')}"
         # Alerte si c'est nouveau ou si c'est une page clé ; sinon simple rappel
         (alerts if is_new or path in site.get("key_pages", []) else info).append(line)
+        if not is_new and path not in site.get("key_pages", []):
+            n_secondary += 1
     for u, r in insp.items():
         gc, uc = r.get("google_canonical"), r.get("user_canonical")
         if gc and uc and gc != uc:
@@ -343,9 +395,13 @@ def analyse_site(site, svc, today, monthly):
                     and d["impressions"] >= OPPORTUNITY_MIN_IMPR
                     and d["clicks"] / d["impressions"] < OPPORTUNITY_MAX_CTR):
                 note = " — titre protégé : ne jouer que sur la meta description" if kp in protected else ""
+                opps_raw.append((kp, d["impressions"]))
                 opps.append(f"{kp} : pos. {d['position']:.1f}, {d['impressions']:.0f} impr., "
                             f"CTR {d['clicks'] / d['impressions']:.1%}{note}".replace("%", " %"))
 
+    opps_raw.sort(key=lambda x: -x[1])
+    snap["summary"] = plain_summary(alerts, t_cur, t_prev, snap["key_pages"], site.get("track_migration"),
+                                    len(migrating), n_secondary, opps_raw)
     return alerts, info, opps, snap
 
 
@@ -371,6 +427,11 @@ def build_message(results, today):
             lines.append("<i>Pages à potentiel (idées du mois) :</i>")
             for o in r["opps"]:
                 lines.append(f"  - {esc(o)}")
+        if r.get("summary"):
+            lines.append("")
+            lines.append("<b>En bref</b>" + (f" ({esc(r['name'])})" if len(results) > 1 else ""))
+            for x in r["summary"]:
+                lines.append(f"• {esc(x)}")
     return "\n".join(lines)
 
 
@@ -421,7 +482,8 @@ def main():
             continue
         try:
             alerts, info, opps, snap = analyse_site(site, svc, today, monthly)
-            results.append({"name": site["name"], "alerts": alerts, "info": info, "opps": opps})
+            results.append({"name": site["name"], "alerts": alerts, "info": info, "opps": opps,
+                            "summary": snap.get("summary", [])})
             out = DATA_DIR / site["name"]
             out.mkdir(parents=True, exist_ok=True)
             (out / f"{today.isoformat()}.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False, default=list))
