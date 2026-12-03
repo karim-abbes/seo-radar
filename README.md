@@ -10,7 +10,7 @@ Chaque semaine, un seul message Telegram, envoyé **même quand tout va bien** (
 | Clics, impressions, position sur 28 j, comparés aux 28 j précédents | API Search Console | baisse ≥ 30 %, seulement au-delà de 200 impressions ou 20 clics sur la période précédente |
 | Pages clés (`key_pages`), versions www et sans www regroupées | API Search Console | baisse ≥ 30 % (mêmes minimums) |
 | Migration www → sans www (`track_migration`) | API Search Console | affiche la part des impressions déjà sur la bonne adresse |
-| Indexation de chaque URL du sitemap | API Search Console (URL Inspection) | page non indexée **nouvelle**, ou page clé non indexée ; canonical choisi par Google différent |
+| Indexation de chaque URL du sitemap | API Search Console (URL Inspection) | page non indexée **nouvelle**, ou page clé non indexée ; canonical choisi par Google différent. Avec `track_migration`, une URL non indexée est aussi inspectée en www : si la version www est indexée, elle compte « migration en cours », sans alerte |
 | Sitemaps déclarés | API Search Console | sitemap attendu absent, sitemap en trop, erreurs |
 | Tests en direct | requêtes HTTP | URL du sitemap ≠ 200, redirigée, sans canonical, en noindex ; http/www/index.html qui ne redirigent pas proprement ; page `must_be_live` hors ligne |
 | Pages à potentiel (1ᵉʳ lancement du mois) | API Search Console | position 4–15, ≥ 100 impressions, CTR < 2 %. Ce sont des idées, pas des ordres. Les pages de `protected_titles` sont signalées « titre protégé ». |
@@ -46,5 +46,5 @@ Le compte de service Google est celui de Tynlo (`/root/seo-autoresearch/.secrets
 
 - `radar.py` : le script (Python 3, aucune autre dépendance que les bibliothèques Google).
 - `sites.json` : les sites et leurs réglages.
-- `.env` : jeton Telegram (jamais dans Git).
+- `.env` : jeton Telegram (jamais dans Git). Il passe avant les variables d'environnement du VPS : un `TELEGRAM_BOT_TOKEN` exporté par un autre projet (Tynlo) ne détourne plus le message.
 - `data/<site>/<date>.json` : l'historique de chaque contrôle, qui sert à détecter ce qui est nouveau (jamais dans Git).
