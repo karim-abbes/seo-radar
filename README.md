@@ -13,6 +13,7 @@ Chaque semaine, un seul message Telegram, envoyé **même quand tout va bien** (
 | Indexation de chaque URL du sitemap | API Search Console (URL Inspection) | page non indexée **nouvelle**, ou page clé non indexée ; canonical choisi par Google différent. Avec `track_migration`, une URL non indexée est aussi inspectée en www : si la version www est indexée, elle compte « migration en cours », sans alerte |
 | Sitemaps déclarés | API Search Console | sitemap attendu absent, sitemap en trop, erreurs |
 | Tests en direct | requêtes HTTP | URL du sitemap ≠ 200, redirigée, sans canonical, en noindex ; http/www/index.html qui ne redirigent pas proprement ; page `must_be_live` hors ligne |
+| Résumé « En bref » (à chaque lancement) | calculé à partir des lignes ci-dessus | rien : quelques phrases simples en fin de message (verdict, tendance, page qui rapporte le plus, avancée du changement d'adresse, idée du mois). Règles fixes, sans IA |
 | Pages à potentiel (1ᵉʳ lancement du mois) | API Search Console | position 4–15, ≥ 100 impressions, CTR < 2 %. Ce sont des idées, pas des ordres. Les pages de `protected_titles` sont signalées « titre protégé ». |
 
 Ce que l'API ne donne pas : le rapport global « Pages » de l'interface, les actions manuelles et la sécurité. Pour ça : le skill `controle-seo-batterie-start-and-stop` (contrôle complet par Claude), ou l'interface Search Console.
