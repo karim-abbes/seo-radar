@@ -1,0 +1,29 @@
+[
+  {
+    "name": "batterie-start-and-stop",
+    "property": "sc-domain:batterie-start-and-stop.fr",
+    "canonical_host": "batterie-start-and-stop.fr",
+    "sitemap": "https://batterie-start-and-stop.fr/sitemap.xml",
+    "track_migration": true,
+    "key_pages": [
+      "/renault/batterie-start-and-stop-clio-4.html",
+      "/peugeot/batterie-start-and-stop-5008.html",
+      "/remplacement-batterie-start-and-stop.html",
+      "/bosch/batterie-start-and-stop-60ah.html",
+      "/"
+    ],
+    "protected_titles": [
+      "/",
+      "/renault/batterie-start-and-stop-clio-4.html",
+      "/peugeot/batterie-start-and-stop-5008.html",
+      "/remplacement-batterie-start-and-stop.html",
+      "/bosch/batterie-start-and-stop-60ah.html",
+      "/bosch/batterie-start-and-stop-70ah.html",
+      "/prix.html",
+      "/choisir-une-batterie-start-and-stop-pas-cher.html"
+    ],
+    "must_be_live": [
+      "https://batterie-start-and-stop.fr/intervention.html"
+    ]
+  }
+]
